@@ -1,0 +1,56 @@
+main:
+  set_screen default 0 slide-top 1000
+  set data.seenCoinVoice false
+  "Lien takes his uncle's sword from the dead man's body."
+  "He must venture to lands that threaten to kill him."
+  jump choose
+
+choose:
+  var hp (get_player_hp)
+  if (== $hp 0):
+    jump exhausted
+  choice:
+    "What do you face?"
+    "Venture into the caves":
+      jump level_loop
+
+exhausted:
+  "You are too wounded to fight."
+  "You sit in the dark for a long time. Eventually the pain recedes."
+  restore_player_hp
+  jump choose
+
+level_loop:
+  var r (run_level "Entry")
+  if (== $r.action_outcome "interact"):
+    if (== $r.action_target "elder"):
+      jump talk_elder
+    jump level_loop
+  if (== $r.action_outcome "cleared"):
+    jump voice_cleared
+  if (== $r.action_outcome "item"):
+    if (== $r.action_target "old_coin"):
+      jump coin_found
+    jump level_loop
+  if (== $r.action_outcome "victory"):
+    "You emerge from the other side."
+    jump choose
+  "The dark closes over you."
+  jump choose
+
+talk_elder:
+  talk elder idle "You came down here with his sword. I remember when he carried it the same way. Like an apology."
+  talk elder idle "The passage east is not kinder than the one that brought you here. Mind the low ceilings, and the dead."
+  jump level_loop
+
+voice_cleared:
+  talk voice_warrior idle "Still standing. The blood on the floor is not yours. This is the correct arrangement of things."
+  jump level_loop
+
+coin_found:
+  if (== $data.seenCoinVoice false):
+    set data.seenCoinVoice true
+    talk voice_sage idle "A coin. Someone carried it down into the dark, and meant to carry it out again."
+    talk voice_warrior idle "Spend it on a sharper edge. The dead charge no interest."
+    jump level_loop
+  jump level_loop

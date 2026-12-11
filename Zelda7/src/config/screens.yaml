@@ -1,0 +1,9 @@
+screens:
+  default:
+    background: img/backgrounds/curtain.webp
+  title:
+    background: img/backgrounds/title.svg
+  dungeon:
+    background: img/backgrounds/dungeon.svg
+  game:
+    background: img/backgrounds/map.webp

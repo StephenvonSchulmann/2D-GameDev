@@ -1,0 +1,23 @@
+---
+config:
+  imagesPath: img/characters/
+characters:
+  game:
+    name: ''
+    color: white
+  player:
+    style:
+      color: orange
+    name: You
+  elder:
+    style:
+      color: '#55cc44'
+    name: Elder
+  voice_warrior:
+    style:
+      color: '#cc5544'
+    name: THE WARRIOR
+  voice_sage:
+    style:
+      color: '#8877ee'
+    name: THE SAGE

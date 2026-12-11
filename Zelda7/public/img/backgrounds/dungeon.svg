@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720">
+  <defs>
+    <!-- Stone tile pattern: 64x64 block with mortar lines -->
+    <pattern id="stone" x="0" y="0" width="64" height="64" patternUnits="userSpaceOnUse">
+      <rect width="64" height="64" fill="#1a1520"/>
+      <!-- horizontal mortar -->
+      <rect x="0" y="0"  width="64" height="3" fill="#0d0b10"/>
+      <rect x="0" y="32" width="64" height="3" fill="#0d0b10"/>
+      <!-- vertical mortar, offset on each row -->
+      <rect x="0"  y="0"  width="3" height="32" fill="#0d0b10"/>
+      <rect x="32" y="0"  width="3" height="32" fill="#0d0b10"/>
+      <rect x="16" y="32" width="3" height="32" fill="#0d0b10"/>
+      <rect x="48" y="32" width="3" height="32" fill="#0d0b10"/>
+      <!-- subtle stone face highlight -->
+      <rect x="4"  y="4"  width="25" height="25" fill="#201b28" opacity="0.5"/>
+      <rect x="36" y="4"  width="25" height="25" fill="#201b28" opacity="0.5"/>
+      <rect x="20" y="36" width="25" height="25" fill="#201b28" opacity="0.5"/>
+    </pattern>
+    <!-- Torch flicker gradient -->
+    <radialGradient id="torch-l" cx="0" cy="0.6" r="0.6">
+      <stop offset="0%"   stop-color="#c47a20" stop-opacity="0.55"/>
+      <stop offset="100%" stop-color="#c47a20" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="torch-r" cx="1" cy="0.6" r="0.6">
+      <stop offset="0%"   stop-color="#c47a20" stop-opacity="0.55"/>
+      <stop offset="100%" stop-color="#c47a20" stop-opacity="0"/>
+    </radialGradient>
+    <!-- Vignette -->
+    <radialGradient id="vignette" cx="0.5" cy="0.5" r="0.75">
+      <stop offset="60%"  stop-color="#000" stop-opacity="0"/>
+      <stop offset="100%" stop-color="#000" stop-opacity="0.75"/>
+    </radialGradient>
+  </defs>
+
+  <!-- Stone wall fill -->
+  <rect width="1280" height="720" fill="url(#stone)"/>
+
+  <!-- Ceiling band (darker) -->
+  <rect width="1280" height="80" fill="#0d0b10" opacity="0.8"/>
+  <!-- Floor band -->
+  <rect y="620" width="1280" height="100" fill="#12101a" opacity="0.85"/>
+  <!-- Floor edge highlight -->
+  <rect y="618" width="1280" height="4" fill="#2e2540" opacity="0.9"/>
+
+  <!-- Left torch glow -->
+  <rect width="640" height="720" fill="url(#torch-l)"/>
+  <!-- Right torch glow -->
+  <rect width="640" height="720" x="640" fill="url(#torch-r)"/>
+
+  <!-- Left torch bracket -->
+  <rect x="58" y="148" width="6" height="32" fill="#6a5a40"/>
+  <rect x="50" y="144" width="22" height="6"  fill="#6a5a40"/>
+  <!-- Left flame -->
+  <ellipse cx="61" cy="138" rx="7" ry="10" fill="#e8900a" opacity="0.9"/>
+  <ellipse cx="61" cy="132" rx="4" ry="7"  fill="#ffd060" opacity="0.85"/>
+
+  <!-- Right torch bracket -->
+  <rect x="1216" y="148" width="6" height="32" fill="#6a5a40"/>
+  <rect x="1208" y="144" width="22" height="6"  fill="#6a5a40"/>
+  <!-- Right flame -->
+  <ellipse cx="1219" cy="138" rx="7" ry="10" fill="#e8900a" opacity="0.9"/>
+  <ellipse cx="1219" cy="132" rx="4" ry="7"  fill="#ffd060" opacity="0.85"/>
+
+  <!-- Archway suggestion at top-centre -->
+  <path d="M540,0 Q640,-40 740,0 L740,60 Q640,20 540,60 Z" fill="#0d0b10" opacity="0.6"/>
+
+  <!-- Vignette overlay -->
+  <rect width="1280" height="720" fill="url(#vignette)"/>
+</svg>

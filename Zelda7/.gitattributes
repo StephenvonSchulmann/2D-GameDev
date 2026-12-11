@@ -1,0 +1,13 @@
+# Normalize line endings: store AND check out text files with LF everywhere.
+# (text=auto alone still checks out CRLF on Windows, which keeps the
+# "LF will be replaced by CRLF" warnings alive — eol=lf actually ends them.)
+* text=auto eol=lf
+
+# Always-binary assets — never touch their bytes.
+*.png binary
+*.webp binary
+*.ttf binary
+*.woff2 binary
+*.pdn binary
+*.zip binary
+*.ico binary

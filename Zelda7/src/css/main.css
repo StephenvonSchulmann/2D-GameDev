@@ -1,0 +1,130 @@
+/*
+  Zelda VII UI skin.
+
+  All colors/fonts come from CSS variables (--z7-*) injected at startup from
+  src/ui/theme.ts — edit values THERE, not here. Every var() below carries a
+  static fallback so the page is styled even before the JS runs.
+
+  Skin assets auto-upgrade: border-image / background-image reference the
+  paths from the theme manifest. While a file is missing the browser simply
+  ignores it and the CSS fallback (stone border, gradient slab) shows.
+  Drop the asset at its manifest path (see /ui-workspace.html) and refresh.
+*/
+
+#narrat {
+  --bg-color: var(--z7-bg, #0d0b18);
+  --text-color: var(--z7-text, #e8dfc0);
+  --primary: var(--z7-gold, #c47a20);
+  --focus: var(--z7-gold-bright, #f0c84a);
+  --secondary: var(--z7-sage, #7ec8a0);
+}
+
+/* ── Shared panel chrome: dialogue panel AND the Phaser game panel ────────── */
+
+.dialog-panel,
+#action-game-container {
+  border: 2px solid var(--z7-border, #5a4a2a);
+  border-image: var(--z7-panel-frame-src) 16 round;
+  border-radius: 4px;
+  box-shadow:
+    0 0 0 1px var(--z7-border-dark, #2e2018),
+    0 0 18px 4px rgba(196, 122, 32, 0.18),
+    inset 0 0 12px rgba(0, 0, 0, 0.5);
+  background-color: var(--z7-panel-bg, rgba(18, 14, 28, 0.92));
+  background-image: var(--z7-dialog-bg-src);
+  background-repeat: repeat;
+}
+
+/* The Phaser game panel — position matches the dialogue panel's inset feel.
+   The canvas lives in .action-game-mount, inset from the frame by the
+   themeable breathing room (--z7-panel-inset). Phaser's FIT scaler measures
+   the mount, never the framed container, so the canvas can't overflow. */
+#action-game-container {
+  position: fixed;
+  left: 16px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 50%;
+  aspect-ratio: 4 / 3;
+  z-index: 10;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+#action-game-container .action-game-mount {
+  position: absolute;
+  inset: var(--z7-panel-inset, 10px);
+  overflow: hidden;
+}
+
+#action-game-container canvas {
+  display: block;
+}
+
+/* Corner ornament shared by both panels */
+.dialog-panel::before,
+.dialog-panel::after,
+#action-game-container::before,
+#action-game-container::after {
+  content: '✦';
+  position: absolute;
+  color: var(--z7-gold, #c47a20);
+  font-size: 14px;
+  opacity: 0.7;
+  pointer-events: none;
+}
+.dialog-panel::before,
+#action-game-container::before { top: 6px; left: 10px; }
+.dialog-panel::after,
+#action-game-container::after  { top: 6px; right: 10px; }
+
+/* ── Dialogue text ────────────────────────────────────────────────────────── */
+
+.dialog-text {
+  color: var(--z7-text, #e8dfc0) !important;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
+}
+
+.dialog-name {
+  color: var(--z7-gold-bright, #f0c84a) !important;
+  font-family: var(--z7-font-display, serif);
+  font-weight: bold;
+  letter-spacing: 0.04em;
+  text-shadow: 0 0 8px rgba(196, 122, 32, 0.6);
+}
+
+/* ── Buttons: choices, menus ──────────────────────────────────────────────── */
+
+.choice-button,
+.narrat-button,
+.menu-button {
+  background: linear-gradient(180deg, #2a2236 0%, #1a1528 100%) !important;
+  border: 1px solid var(--z7-border, #5a4a2a) !important;
+  border-image: var(--z7-button-src) 8 round;
+  border-radius: 3px !important;
+  color: var(--z7-text, #e8dfc0) !important;
+  transition: background 0.15s, border-color 0.15s;
+}
+.choice-button:hover,
+.narrat-button:hover,
+.menu-button:hover {
+  background: linear-gradient(180deg, #3d3050 0%, #2a2040 100%) !important;
+  border-color: var(--z7-gold, #c47a20) !important;
+  border-image: var(--z7-button-hover-src) 8 round;
+  color: var(--z7-gold-bright, #f0c84a) !important;
+}
+
+.menu-button {
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  font-size: 0.85em;
+}
+
+/* ── Scrollbar inside dialog history ─────────────────────────────────────── */
+
+.dialog-panel ::-webkit-scrollbar { width: 6px; }
+.dialog-panel ::-webkit-scrollbar-track { background: var(--z7-bg, #0d0b18); }
+.dialog-panel ::-webkit-scrollbar-thumb {
+  background: var(--z7-hp-empty, #3a2e1a);
+  border-radius: 3px;
+}

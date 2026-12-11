@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Tile Viewer + Autotile Editor</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #111118; color: #e8dfc0; font-family: monospace; font-size: 13px; display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+
+  #toolbar {
+    display: flex; align-items: center; gap: 12px; padding: 8px 12px;
+    background: #1a1828; border-bottom: 1px solid #3a2e1a; flex-shrink: 0; flex-wrap: wrap;
+  }
+  #toolbar label { color: #aaaacc; }
+  #toolbar input[type=file] { color: #e8dfc0; }
+  #toolbar input[type=number] {
+    width: 52px; background: #0d0b18; border: 1px solid #3a2e1a; color: #e8dfc0;
+    padding: 2px 4px; border-radius: 2px;
+  }
+  button {
+    background: #2a2236; border: 1px solid #5a4a2a; color: #e8dfc0;
+    padding: 4px 10px; border-radius: 3px; cursor: pointer;
+  }
+  button:hover, button.active { border-color: #c47a20; color: #f0c84a; }
+  #offset-display { background: #0d0b18; border: 1px solid #3a2e1a; padding: 4px 8px; border-radius: 3px; color: #f0c84a; }
+  #hint { color: #666688; font-size: 11px; }
+
+  #main { display: flex; flex: 1; overflow: hidden; }
+
+  /* ── Sheet panel ── */
+  #sheet-panel { display: flex; flex-direction: column; width: 340px; flex-shrink: 0; border-right: 1px solid #3a2e1a; }
+  #sheet-panel h3 { padding: 6px 10px; background: #1a1828; border-bottom: 1px solid #3a2e1a; font-size: 12px; color: #aaaacc; }
+  #canvas-wrap { flex: 1; overflow: auto; padding: 8px; }
+  canvas { display: block; image-rendering: pixelated; cursor: crosshair; }
+
+  /* ── Autotile panel ── */
+  #autotile-panel { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+  #autotile-panel h3 { padding: 6px 10px; background: #1a1828; border-bottom: 1px solid #3a2e1a; font-size: 12px; color: #aaaacc; display: flex; align-items: center; gap: 12px; }
+  #autotile-scroll { flex: 1; overflow-y: auto; padding: 10px; display: flex; flex-wrap: wrap; gap: 8px; align-content: flex-start; }
+
+  .combo-cell {
+    background: #1a1828; border: 1px solid #3a2e1a; border-radius: 3px;
+    padding: 6px; display: flex; flex-direction: column; align-items: center; gap: 4px;
+    width: 110px; cursor: default;
+  }
+  .combo-cell:hover { border-color: #5a4a6a; }
+  .combo-cell.selected-combo { border-color: #c47a20; }
+
+  .neighbour-grid {
+    display: grid; grid-template-columns: repeat(3, 16px); grid-template-rows: repeat(3, 16px);
+    gap: 1px;
+  }
+  .nb { width: 16px; height: 16px; border-radius: 2px; }
+  .nb.solid   { background: #c47a20; }
+  .nb.empty   { background: #222233; }
+  .nb.self    { background: #4499ee; }
+
+  .combo-label { font-size: 9px; color: #666688; text-align: center; line-height: 1.3; }
+
+  .assigned-tile {
+    width: 48px; height: 48px; image-rendering: pixelated;
+    border: 1px solid #3a2e1a; border-radius: 2px; background: #0d0b18;
+    cursor: pointer; display: flex; align-items: center; justify-content: center;
+    color: #444; font-size: 10px;
+  }
+  .assigned-tile:hover { border-color: #c47a20; }
+  .assigned-tile canvas { image-rendering: pixelated; }
+
+  #frame-info {
+    position: fixed; bottom: 8px; right: 12px;
+    background: #00000099; border: 1px solid #3a2e1a;
+    padding: 4px 10px; border-radius: 3px; color: #e8dfc0; font-size: 12px;
+    pointer-events: none;
+  }
+
+  #export-out {
+    background: #0d0b18; border: 1px solid #3a2e1a; color: #e8dfc0;
+    padding: 6px 8px; border-radius: 3px; font-size: 11px; white-space: pre;
+    max-height: 120px; overflow-y: auto; margin: 8px;
+  }
+</style>
+</head>
+<body>
+
+<div id="toolbar">
+  <label>Sheet: <input type="file" id="file-input" accept="image/*"></label>
+  <label>Tile W: <input type="number" id="fw" value="16" min="1"></label>
+  <label>Tile H: <input type="number" id="fh" value="16" min="1"></label>
+  <label>Margin: <input type="number" id="margin" value="0" min="0"></label>
+  <label>Spacing: <input type="number" id="spacing" value="0" min="0"></label>
+  <label>Scale: <input type="number" id="scale" value="3" min="1" max="8"></label>
+  <button id="btn-draw">Draw</button>
+  <div id="offset-display">margin: 0 &nbsp; spacing: 0</div>
+  <button id="btn-export">Export JS</button>
+  <div id="hint">Sheet: hover/click to assign &nbsp;|&nbsp; Autotile: click assigned tile to clear</div>
+</div>
+
+<div id="main">
+  <!-- Left: sheet viewer -->
+  <div id="sheet-panel">
+    <h3>Spritesheet &nbsp;<span style="color:#666688;font-weight:normal">click a tile to assign it to the selected combination</span></h3>
+    <div id="canvas-wrap"><canvas id="canvas"></canvas></div>
+  </div>
+
+  <!-- Right: autotile combination editor -->
+  <div id="autotile-panel">
+    <h3>
+      Autotile Assignments
+      <span id="selected-combo-label" style="color:#f0c84a;font-weight:normal">— click a combination to select it</span>
+    </h3>
+    <div id="autotile-scroll"></div>
+    <pre id="export-out" style="display:none"></pre>
+  </div>
+</div>
+
+<div id="frame-info">hover a tile</div>
+
+<script>
+// ── State ─────────────────────────────────────────────────────────────────────
+let img = null;
+let frames = [];          // sheet frame descriptors
+let selectedCombo = null; // index into COMBOS
+let assignments = {};     // comboId → frameIndex
+
+// ── DOM refs ──────────────────────────────────────────────────────────────────
+const fileInput   = document.getElementById('file-input');
+const fwInput     = document.getElementById('fw');
+const fhInput     = document.getElementById('fh');
+const marginIn    = document.getElementById('margin');
+const spacingIn   = document.getElementById('spacing');
+const scaleIn     = document.getElementById('scale');
+const btnDraw     = document.getElementById('btn-draw');
+const canvas      = document.getElementById('canvas');
+const ctx         = canvas.getContext('2d');
+const offsetDisp  = document.getElementById('offset-display');
+const frameInfo   = document.getElementById('frame-info');
+const autotileScroll = document.getElementById('autotile-scroll');
+const selectedLabel  = document.getElementById('selected-combo-label');
+const exportOut      = document.getElementById('export-out');
+const btnExport      = document.getElementById('btn-export');
+
+// ── 8-neighbour combinations ──────────────────────────────────────────────────
+// Each combo is { id, label, neighbours: [NW,N,NE, W,_,E, SW,S,SE] (true=solid) }
+// We enumerate the meaningful distinct cases for a blob/autotile set.
+
+function makeCombos() {
+  const combos = [];
+
+  // Encode neighbour mask: bits N S W E NW NE SW SE
+  // For display we only care about the cases that produce distinct visual results.
+  // We enumerate all 256 combinations but group by cardinal mask first,
+  // then list diagonal variants.
+
+  for (let mask = 0; mask < 256; mask++) {
+    const N  = !!(mask & 1);
+    const S  = !!(mask & 2);
+    const W  = !!(mask & 4);
+    const E  = !!(mask & 8);
+    const NW = !!(mask & 16);
+    const NE = !!(mask & 32);
+    const SW = !!(mask & 64);
+    const SE = !!(mask & 128);
+
+    // Only include diagonal bits that are meaningful:
+    // a diagonal is only relevant if both adjacent cardinals are solid
+    const nwRelevant = N && W;
+    const neRelevant = N && E;
+    const swRelevant = S && W;
+    const seRelevant = S && E;
+
+    // Skip combos where a diagonal is set but its cardinals aren't both solid
+    if (NW && !nwRelevant) continue;
+    if (NE && !neRelevant) continue;
+    if (SW && !swRelevant) continue;
+    if (SE && !seRelevant) continue;
+
+    const id = mask;
+    const nb = [NW, N, NE, W, true, E, SW, S, SE];
+    const cardLabel = [N?'N':'', S?'S':'', W?'W':'', E?'E':''].filter(Boolean).join('') || 'isolated';
+    const diagLabel = [
+      (nwRelevant && !NW) ? '¬NW' : '',
+      (neRelevant && !NE) ? '¬NE' : '',
+      (swRelevant && !SW) ? '¬SW' : '',
+      (seRelevant && !SE) ? '¬SE' : '',
+    ].filter(Boolean).join(' ');
+    const label = cardLabel + (diagLabel ? '\n' + diagLabel : '');
+
+    combos.push({ id, label, nb });
+  }
+
+  return combos;
+}
+
+const COMBOS = makeCombos();
+
+// ── Build autotile panel ──────────────────────────────────────────────────────
+function buildAutotilePanel() {
+  autotileScroll.innerHTML = '';
+  COMBOS.forEach((combo, i) => {
+    const cell = document.createElement('div');
+    cell.className = 'combo-cell';
+    cell.dataset.i = i;
+
+    // 3×3 neighbour grid
+    const grid = document.createElement('div');
+    grid.className = 'neighbour-grid';
+    combo.nb.forEach((solid, ni) => {
+      const nb = document.createElement('div');
+      nb.className = 'nb ' + (ni === 4 ? 'self' : solid ? 'solid' : 'empty');
+      grid.appendChild(nb);
+    });
+
+    // Label
+    const lbl = document.createElement('div');
+    lbl.className = 'combo-label';
+    lbl.textContent = combo.label;
+
+    // Assigned tile preview
+    const preview = document.createElement('div');
+    preview.className = 'assigned-tile';
+    preview.title = 'Click to clear';
+    preview.textContent = '?';
+    preview.onclick = (e) => {
+      e.stopPropagation();
+      delete assignments[combo.id];
+      renderPreview(preview, null);
+    };
+
+    cell.appendChild(grid);
+    cell.appendChild(lbl);
+    cell.appendChild(preview);
+    cell.onclick = () => selectCombo(i);
+
+    autotileScroll.appendChild(cell);
+
+    // Restore assignment if any
+    if (assignments[combo.id] !== undefined)
+      renderPreview(preview, assignments[combo.id]);
+  });
+}
+
+function selectCombo(i) {
+  selectedCombo = i;
+  document.querySelectorAll('.combo-cell').forEach((el, j) => {
+    el.classList.toggle('selected-combo', j === i);
+  });
+  selectedLabel.textContent = '— ' + COMBOS[i].label.replace('\n', ' ');
+}
+
+function renderPreview(previewEl, frameIdx) {
+  previewEl.innerHTML = '';
+  if (frameIdx == null || !img) {
+    previewEl.textContent = '?';
+    return;
+  }
+  const { fw, fh, margin, spacing } = getParams();
+  const sheetCols = Math.floor((img.width - margin * 2 + spacing) / (fw + spacing));
+  const sx = margin + (frameIdx % sheetCols) * (fw + spacing);
+  const sy = margin + Math.floor(frameIdx / sheetCols) * (fh + spacing);
+  const c = document.createElement('canvas');
+  c.width = 48; c.height = 48;
+  const cx2 = c.getContext('2d');
+  cx2.imageSmoothingEnabled = false;
+  cx2.drawImage(img, sx, sy, fw, fh, 0, 0, 48, 48);
+  previewEl.appendChild(c);
+}
+
+function refreshAllPreviews() {
+  document.querySelectorAll('.combo-cell').forEach((cell, i) => {
+    const preview = cell.querySelector('.assigned-tile');
+    const combo = COMBOS[i];
+    if (assignments[combo.id] !== undefined)
+      renderPreview(preview, assignments[combo.id]);
+    else {
+      preview.innerHTML = '';
+      preview.textContent = '?';
+    }
+  });
+}
+
+// ── Sheet drawing ─────────────────────────────────────────────────────────────
+function getParams() {
+  return {
+    fw:      parseInt(fwInput.value)   || 16,
+    fh:      parseInt(fhInput.value)   || 16,
+    margin:  parseInt(marginIn.value)  || 0,
+    spacing: parseInt(spacingIn.value) || 0,
+    scale:   parseInt(scaleIn.value)   || 3,
+  };
+}
+
+function draw() {
+  if (!img) return;
+  const { fw, fh, margin, spacing, scale } = getParams();
+
+  const cols = Math.floor((img.width  - margin * 2 + spacing) / (fw + spacing));
+  const rows = Math.floor((img.height - margin * 2 + spacing) / (fh + spacing));
+
+  const LABEL = 12, PAD = 4;
+  const cellW = fw * scale + PAD;
+  const cellH = fh * scale + PAD + LABEL;
+
+  canvas.width  = cols * cellW + PAD;
+  canvas.height = rows * cellH + PAD;
+
+  ctx.fillStyle = '#111118';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  frames = [];
+  let idx = 0;
+
+  for (let row = 0; row < rows; row++) {
+    for (let col = 0; col < cols; col++) {
+      const sx = margin + col * (fw + spacing);
+      const sy = margin + row * (fh + spacing);
+      const dx = PAD + col * cellW;
+      const dy = PAD + row * cellH;
+
+      // Highlight if assigned to selected combo
+      const isAssigned = selectedCombo !== null &&
+        assignments[COMBOS[selectedCombo].id] === idx;
+
+      ctx.fillStyle = isAssigned ? '#3a2a10' : '#222233';
+      ctx.fillRect(dx, dy, fw * scale, fh * scale);
+
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(img, sx, sy, fw, fh, dx, dy, fw * scale, fh * scale);
+
+      if (isAssigned) {
+        ctx.strokeStyle = '#c47a20';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(dx + 1, dy + 1, fw * scale - 2, fh * scale - 2);
+      }
+
+      ctx.fillStyle = '#aaaacc';
+      ctx.font = '9px monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText(String(idx), dx + fw * scale / 2, dy + fh * scale + 10);
+
+      frames.push({ sx, sy, dx, dy, fw, fh, scale, index: idx });
+      idx++;
+    }
+  }
+
+  const { margin: m, spacing: s } = getParams();
+  offsetDisp.textContent = `margin: ${m}   spacing: ${s}`;
+}
+
+// ── Assign frame to selected combo on sheet click ─────────────────────────────
+canvas.addEventListener('click', e => {
+  if (selectedCombo === null || !img) return;
+  const rect = canvas.getBoundingClientRect();
+  const mx = (e.clientX - rect.left) * (canvas.width / rect.width);
+  const my = (e.clientY - rect.top)  * (canvas.height / rect.height);
+  const hit = frames.find(f =>
+    mx >= f.dx && mx < f.dx + f.fw * f.scale &&
+    my >= f.dy && my < f.dy + f.fh * f.scale
+  );
+  if (!hit) return;
+
+  const combo = COMBOS[selectedCombo];
+  assignments[combo.id] = hit.index;
+
+  // Update preview in autotile panel
+  const cells = document.querySelectorAll('.combo-cell');
+  const preview = cells[selectedCombo].querySelector('.assigned-tile');
+  renderPreview(preview, hit.index);
+
+  draw(); // re-highlight sheet
+});
+
+// ── Hover ─────────────────────────────────────────────────────────────────────
+canvas.addEventListener('mousemove', e => {
+  const rect = canvas.getBoundingClientRect();
+  const mx = (e.clientX - rect.left) * (canvas.width / rect.width);
+  const my = (e.clientY - rect.top)  * (canvas.height / rect.height);
+  const hit = frames.find(f =>
+    mx >= f.dx && mx < f.dx + f.fw * f.scale &&
+    my >= f.dy && my < f.dy + f.fh * f.scale
+  );
+  frameInfo.textContent = hit
+    ? `frame ${hit.index}  —  source (${hit.sx}, ${hit.sy})`
+    : 'hover a tile';
+});
+
+// ── Export ────────────────────────────────────────────────────────────────────
+btnExport.addEventListener('click', () => {
+  const lines = ['const AUTOTILE_MAP: Record<number, number> = {'];
+  for (const [maskStr, frame] of Object.entries(assignments)) {
+    const mask = parseInt(maskStr);
+    const combo = COMBOS.find(c => c.id === mask);
+    const label = combo ? combo.label.replace('\n', ' ') : '';
+    lines.push(`  ${mask}: ${frame},  // ${label}`);
+  }
+  lines.push('};');
+  exportOut.textContent = lines.join('\n');
+  exportOut.style.display = 'block';
+});
+
+// ── File load ─────────────────────────────────────────────────────────────────
+fileInput.addEventListener('change', e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const url = URL.createObjectURL(file);
+  img = new Image();
+  img.onload = () => { draw(); buildAutotilePanel(); };
+  img.src = url;
+});
+
+btnDraw.addEventListener('click', () => { draw(); refreshAllPreviews(); });
+[fwInput, fhInput, marginIn, spacingIn, scaleIn].forEach(el =>
+  el.addEventListener('change', () => { draw(); refreshAllPreviews(); })
+);
+
+// Arrow keys nudge margin/spacing
+document.addEventListener('keydown', e => {
+  if (!img || e.target.tagName === 'INPUT') return;
+  let m = parseInt(marginIn.value) || 0;
+  let s = parseInt(spacingIn.value) || 0;
+  if (e.key === 'ArrowUp')    { marginIn.value  = Math.max(0, m - 1); draw(); refreshAllPreviews(); }
+  if (e.key === 'ArrowDown')  { marginIn.value  = m + 1;              draw(); refreshAllPreviews(); }
+  if (e.key === 'ArrowLeft')  { spacingIn.value = Math.max(0, s - 1); draw(); refreshAllPreviews(); }
+  if (e.key === 'ArrowRight') { spacingIn.value = s + 1;              draw(); refreshAllPreviews(); }
+});
+
+// Build empty panel on load
+buildAutotilePanel();
+</script>
+</body>
+</html>

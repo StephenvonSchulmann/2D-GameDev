@@ -1,0 +1,700 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Zelda VII — Encounter Editor</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: #111; color: #ccc; font-family: monospace; font-size: 13px; display: flex; height: 100vh; overflow: hidden; }
+
+#sidebar {
+  width: 270px;
+  min-width: 270px;
+  background: #1a1a1a;
+  border-right: 1px solid #333;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+}
+#sidebar h1 {
+  font-size: 11px;
+  color: #777;
+  padding: 10px 14px;
+  border-bottom: 1px solid #2a2a2a;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+}
+.section {
+  padding: 10px 14px;
+  border-bottom: 1px solid #222;
+}
+.section h3 {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  color: #555;
+  margin-bottom: 8px;
+}
+#encounter-list {
+  list-style: none;
+  margin-bottom: 8px;
+  max-height: 130px;
+  overflow-y: auto;
+  border: 1px solid #2a2a2a;
+  border-radius: 3px;
+}
+#encounter-list li {
+  padding: 5px 8px;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 12px;
+}
+#encounter-list li:hover { background: #252525; }
+#encounter-list li.active { background: #1e3020; color: #88ee88; }
+.btn-row { display: flex; gap: 4px; flex-wrap: wrap; }
+button {
+  background: #222;
+  color: #aaa;
+  border: 1px solid #3a3a3a;
+  padding: 4px 8px;
+  cursor: pointer;
+  border-radius: 3px;
+  font-family: monospace;
+  font-size: 12px;
+  transition: background 0.1s;
+}
+button:hover { background: #2e2e2e; color: #eee; }
+button.active { background: #1e3020; color: #88ee88; border-color: #3a6040; }
+button.danger { border-color: #6a3030; color: #ee8888; }
+button.danger:hover { background: #2e1e1e; }
+button.export-btn {
+  border-color: #304858;
+  color: #88bbdd;
+  width: 100%;
+  margin-top: 5px;
+  padding: 6px 8px;
+}
+button.export-btn:hover { background: #1a2a38; }
+.toolbox { display: flex; flex-direction: column; gap: 4px; }
+.tool-btn { text-align: left; }
+.field { margin-bottom: 7px; }
+.field label { display: block; color: #666; font-size: 11px; margin-bottom: 3px; }
+.field input[type="number"],
+.field input[type="text"] {
+  width: 100%;
+  background: #111;
+  color: #ccc;
+  border: 1px solid #3a3a3a;
+  padding: 3px 6px;
+  font-family: monospace;
+  font-size: 12px;
+  border-radius: 3px;
+}
+.field input[type="number"]:focus,
+.field input[type="text"]:focus {
+  outline: none;
+  border-color: #557755;
+}
+.field input[type="color"] {
+  width: 100%;
+  height: 26px;
+  border: 1px solid #3a3a3a;
+  border-radius: 3px;
+  background: #111;
+  cursor: pointer;
+  padding: 1px 2px;
+}
+.field-row { display: flex; gap: 6px; }
+.field-row .field { flex: 1; }
+#props-panel { color: #555; font-size: 12px; min-height: 30px; }
+#export-status {
+  font-size: 11px;
+  color: #88ee88;
+  margin-top: 6px;
+  min-height: 14px;
+}
+
+#canvas-area {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+  background: #0d0d0d;
+}
+#canvas-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 5px 14px;
+  background: #161616;
+  border-bottom: 1px solid #2a2a2a;
+  font-size: 11px;
+  color: #666;
+  flex-shrink: 0;
+}
+#canvas-label { color: #999; }
+canvas {
+  display: block;
+  cursor: crosshair;
+  flex-shrink: 0;
+  image-rendering: pixelated;
+}
+#canvas-hint {
+  padding: 5px 14px;
+  font-size: 11px;
+  color: #444;
+  background: #161616;
+  border-top: 1px solid #2a2a2a;
+  flex-shrink: 0;
+}
+</style>
+</head>
+<body>
+
+<div id="sidebar">
+  <h1>Encounter Editor</h1>
+
+  <div class="section">
+    <h3>Encounters</h3>
+    <ul id="encounter-list"></ul>
+    <div class="btn-row">
+      <button id="btn-new">+ New</button>
+      <button id="btn-duplicate">Dup</button>
+      <button id="btn-rename">Rename</button>
+      <button class="danger" id="btn-delete-enc">Delete</button>
+    </div>
+  </div>
+
+  <div class="section">
+    <h3>Room</h3>
+    <div class="field">
+      <label>Background Color</label>
+      <input type="color" id="bg-color" value="#1a0d0d">
+    </div>
+  </div>
+
+  <div class="section">
+    <h3>Tools &nbsp;<span style="color:#444;font-size:10px">[P] [E] [S] [V/Esc]</span></h3>
+    <div class="toolbox">
+      <button data-tool="platform" class="tool-btn active">&#x2B1C; Platform — drag to draw</button>
+      <button data-tool="enemy"    class="tool-btn">&#x2716; Enemy — click to place</button>
+      <button data-tool="spawn"    class="tool-btn">&#x25B2; Player Spawn — click to set</button>
+      <button data-tool="select"   class="tool-btn">&#x2196; Select — click, Del to delete</button>
+    </div>
+  </div>
+
+  <div class="section">
+    <h3>Properties</h3>
+    <div id="props-panel">Nothing selected</div>
+  </div>
+
+  <div class="section">
+    <h3>Export</h3>
+    <button class="export-btn" id="btn-copy-json">Copy current as JSON</button>
+    <button class="export-btn" id="btn-export-ts">Export all as TypeScript</button>
+    <div id="export-status"></div>
+  </div>
+</div>
+
+<div id="canvas-area">
+  <div id="canvas-header">
+    <span id="canvas-label">—</span>
+    <span id="coords-display">x:— y:—</span>
+  </div>
+  <canvas id="canvas"></canvas>
+  <div id="canvas-hint">
+    Platform: drag to draw &nbsp;|&nbsp; Enemy: click to place &nbsp;|&nbsp;
+    Spawn: click to set &nbsp;|&nbsp; Select: click object, Del/Backspace to delete
+  </div>
+</div>
+
+<script>
+// ============================================================
+// CONSTANTS
+// ============================================================
+const RW = 640, RH = 480;
+const SCALE = 1.5;
+const GRID = 8;
+const STORAGE_KEY = 'zelda7-encounters-v1';
+const ENEMY_W = 26, ENEMY_H = 34; // matches Enemy.ts rectangle dimensions
+
+// ============================================================
+// DEFAULTS
+// ============================================================
+function makeDefaultEncounter(id) {
+  return {
+    id,
+    bgColor: 0x1a0d0d,
+    platforms: [
+      { x: 320, y: 464, w: 640, h: 32, color: 0x443333 },
+    ],
+    enemies: [],
+    playerSpawn: { x: 60, y: 400 },
+  };
+}
+
+const SEED = {
+  id: 'default',
+  bgColor: 0x1a0d0d,
+  platforms: [
+    { x: 320, y: 464, w: 640, h: 32, color: 0x443333 },
+    { x: 160, y: 360, w: 160, h: 16, color: 0x554444 },
+    { x: 480, y: 300, w: 160, h: 16, color: 0x554444 },
+  ],
+  enemies: [{ x: 320, y: 416, hp: 3, patrolSpeed: 50 }],
+  playerSpawn: { x: 60, y: 400 },
+};
+
+// ============================================================
+// STATE
+// ============================================================
+let encounters = {};
+let currentId = null;
+let tool = 'platform';
+let selected = null; // { type: 'platform'|'enemy', index }
+let drag = null;     // { startX, startY, curX, curY } while drawing a platform
+
+// ============================================================
+// UTILS
+// ============================================================
+function snap(v)             { return Math.round(v / GRID) * GRID; }
+function clamp(v, lo, hi)    { return Math.max(lo, Math.min(hi, v)); }
+function numToHex(n)         { return '#' + ((n ?? 0) & 0xFFFFFF).toString(16).padStart(6, '0'); }
+function hexToNum(s)         { return parseInt((s || '#000000').replace('#', ''), 16); }
+function numToHexLit(n)      { return '0x' + ((n ?? 0) >>> 0).toString(16).padStart(6, '0'); }
+function hexToRgb(n)         { n = n ?? 0; return `rgb(${(n>>16)&0xFF},${(n>>8)&0xFF},${n&0xFF})`; }
+function enc()               { return encounters[currentId]; }
+
+// ============================================================
+// PERSISTENCE
+// ============================================================
+function saveAll() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(encounters));
+}
+function loadAll() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) { encounters = JSON.parse(raw); return; }
+  } catch (_) {}
+  encounters = { default: JSON.parse(JSON.stringify(SEED)) };
+}
+
+// ============================================================
+// CANVAS SETUP
+// ============================================================
+const canvas = document.getElementById('canvas');
+canvas.width  = Math.round(RW * SCALE);
+canvas.height = Math.round(RH * SCALE);
+const ctx = canvas.getContext('2d');
+
+// ============================================================
+// RENDER
+// ============================================================
+function render() {
+  const e = enc();
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  if (!e) return;
+
+  // Background
+  ctx.fillStyle = hexToRgb(e.bgColor);
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  // Subtle grid (every 32 room-px)
+  ctx.strokeStyle = 'rgba(255,255,255,0.04)';
+  ctx.lineWidth = 1;
+  for (let gx = 0; gx <= RW; gx += 32) {
+    ctx.beginPath(); ctx.moveTo(gx * SCALE, 0); ctx.lineTo(gx * SCALE, canvas.height); ctx.stroke();
+  }
+  for (let gy = 0; gy <= RH; gy += 32) {
+    ctx.beginPath(); ctx.moveTo(0, gy * SCALE); ctx.lineTo(canvas.width, gy * SCALE); ctx.stroke();
+  }
+
+  // Platforms
+  (e.platforms || []).forEach((p, i) => {
+    const px = (p.x - p.w / 2) * SCALE;
+    const py = (p.y - p.h / 2) * SCALE;
+    const pw = p.w * SCALE;
+    const ph = p.h * SCALE;
+    ctx.fillStyle = hexToRgb(p.color ?? 0x554444);
+    ctx.fillRect(px, py, pw, ph);
+    const sel = selected?.type === 'platform' && selected.index === i;
+    ctx.strokeStyle = sel ? '#ffee44' : 'rgba(255,255,255,0.15)';
+    ctx.lineWidth = sel ? 2 : 1;
+    ctx.strokeRect(px, py, pw, ph);
+  });
+
+  // Enemies
+  (e.enemies || []).forEach((en, i) => {
+    const ex = (en.x - ENEMY_W / 2) * SCALE;
+    const ey = (en.y - ENEMY_H / 2) * SCALE;
+    const ew = ENEMY_W * SCALE;
+    const eh = ENEMY_H * SCALE;
+    const sel = selected?.type === 'enemy' && selected.index === i;
+    ctx.fillStyle = sel ? '#ee4444' : '#992222';
+    ctx.fillRect(ex, ey, ew, eh);
+    ctx.strokeStyle = sel ? '#ffee44' : 'rgba(255,180,180,0.3)';
+    ctx.lineWidth = sel ? 2 : 1;
+    ctx.strokeRect(ex, ey, ew, eh);
+    ctx.fillStyle = '#fff';
+    ctx.font = `bold ${Math.round(9 * SCALE)}px monospace`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(String(en.hp ?? 3), en.x * SCALE, en.y * SCALE);
+  });
+
+  // Player spawn marker
+  if (e.playerSpawn) {
+    const { x, y } = e.playerSpawn;
+    ctx.strokeStyle = '#44ee44';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect((x - 10) * SCALE, (y - 20) * SCALE, 20 * SCALE, 40 * SCALE);
+    ctx.fillStyle = '#44ee44';
+    ctx.font = `bold ${Math.round(9 * SCALE)}px monospace`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('P', x * SCALE, y * SCALE);
+  }
+
+  // Platform drag preview
+  if (drag && tool === 'platform') {
+    const x1 = Math.min(drag.startX, drag.curX);
+    const y1 = Math.min(drag.startY, drag.curY);
+    const x2 = Math.max(drag.startX, drag.curX);
+    const y2 = Math.max(drag.startY, drag.curY);
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 1;
+    ctx.setLineDash([5, 4]);
+    ctx.strokeRect(x1 * SCALE, y1 * SCALE, (x2 - x1) * SCALE, (y2 - y1) * SCALE);
+    ctx.setLineDash([]);
+  }
+}
+
+// ============================================================
+// MOUSE
+// ============================================================
+function roomCoords(e) {
+  const rect = canvas.getBoundingClientRect();
+  const scaleX = canvas.width  / rect.width;
+  const scaleY = canvas.height / rect.height;
+  return {
+    rx: clamp(snap((e.clientX - rect.left) * scaleX / SCALE), 0, RW),
+    ry: clamp(snap((e.clientY - rect.top)  * scaleY / SCALE), 0, RH),
+  };
+}
+
+function hitTest(rx, ry) {
+  const e = enc(); if (!e) return null;
+  // Enemies first (smaller target)
+  for (let i = e.enemies.length - 1; i >= 0; i--) {
+    const en = e.enemies[i];
+    if (rx >= en.x - ENEMY_W / 2 && rx <= en.x + ENEMY_W / 2 &&
+        ry >= en.y - ENEMY_H / 2 && ry <= en.y + ENEMY_H / 2)
+      return { type: 'enemy', index: i };
+  }
+  // Platforms
+  for (let i = e.platforms.length - 1; i >= 0; i--) {
+    const p = e.platforms[i];
+    if (rx >= p.x - p.w / 2 && rx <= p.x + p.w / 2 &&
+        ry >= p.y - p.h / 2 && ry <= p.y + p.h / 2)
+      return { type: 'platform', index: i };
+  }
+  return null;
+}
+
+canvas.addEventListener('mousedown', (e) => {
+  const { rx, ry } = roomCoords(e);
+  const data = enc(); if (!data) return;
+  if (tool === 'platform') {
+    drag = { startX: rx, startY: ry, curX: rx, curY: ry };
+  } else if (tool === 'enemy') {
+    data.enemies.push({ x: rx, y: ry, hp: 3, patrolSpeed: 50 });
+    selected = { type: 'enemy', index: data.enemies.length - 1 };
+    saveAll(); updateProps(); render();
+  } else if (tool === 'spawn') {
+    data.playerSpawn = { x: rx, y: ry };
+    saveAll(); render();
+  } else if (tool === 'select') {
+    selected = hitTest(rx, ry);
+    updateProps(); render();
+  }
+});
+
+canvas.addEventListener('mousemove', (e) => {
+  const { rx, ry } = roomCoords(e);
+  document.getElementById('coords-display').textContent = `x:${rx} y:${ry}`;
+  if (drag) { drag.curX = rx; drag.curY = ry; render(); }
+});
+
+canvas.addEventListener('mouseup', (e) => {
+  if (!drag) return;
+  const { rx, ry } = roomCoords(e);
+  drag.curX = rx; drag.curY = ry;
+  const x1 = Math.min(drag.startX, drag.curX);
+  const y1 = Math.min(drag.startY, drag.curY);
+  const x2 = Math.max(drag.startX, drag.curX);
+  const y2 = Math.max(drag.startY, drag.curY);
+  const w = x2 - x1, h = y2 - y1;
+  if (w >= GRID && h >= GRID) {
+    const data = enc();
+    data.platforms.push({
+      x: Math.round((x1 + x2) / 2),
+      y: Math.round((y1 + y2) / 2),
+      w, h,
+      color: 0x554444,
+    });
+    selected = { type: 'platform', index: data.platforms.length - 1 };
+    saveAll(); updateProps();
+  }
+  drag = null; render();
+});
+
+canvas.addEventListener('mouseleave', () => {
+  document.getElementById('coords-display').textContent = 'x:— y:—';
+  if (drag) { drag = null; render(); }
+});
+
+// ============================================================
+// KEYBOARD
+// ============================================================
+document.addEventListener('keydown', (e) => {
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+  if (e.key === 'Delete' || e.key === 'Backspace') deleteSelected();
+  else if (e.key === 'p') setTool('platform');
+  else if (e.key === 'e') setTool('enemy');
+  else if (e.key === 's') setTool('spawn');
+  else if (e.key === 'v' || e.key === 'Escape') setTool('select');
+});
+
+function deleteSelected() {
+  if (!selected) return;
+  const data = enc(); if (!data) return;
+  if (selected.type === 'platform') data.platforms.splice(selected.index, 1);
+  else if (selected.type === 'enemy')   data.enemies.splice(selected.index, 1);
+  selected = null;
+  saveAll(); updateProps(); render();
+}
+
+// ============================================================
+// TOOLS
+// ============================================================
+function setTool(t) {
+  tool = t;
+  document.querySelectorAll('.tool-btn').forEach(b =>
+    b.classList.toggle('active', b.dataset.tool === t)
+  );
+  canvas.style.cursor = t === 'select' ? 'default' : 'crosshair';
+}
+document.querySelectorAll('.tool-btn').forEach(b =>
+  b.addEventListener('click', () => setTool(b.dataset.tool))
+);
+
+// ============================================================
+// ENCOUNTER LIST
+// ============================================================
+function refreshList() {
+  const ul = document.getElementById('encounter-list');
+  ul.innerHTML = '';
+  Object.keys(encounters).forEach(id => {
+    const li = document.createElement('li');
+    li.textContent = id; li.title = id;
+    if (id === currentId) li.classList.add('active');
+    li.addEventListener('click', () => switchTo(id));
+    ul.appendChild(li);
+  });
+  document.getElementById('canvas-label').textContent =
+    currentId ? `${currentId} — 640×480` : '—';
+}
+
+function switchTo(id) {
+  currentId = id; selected = null; drag = null;
+  document.getElementById('bg-color').value = numToHex(enc()?.bgColor ?? 0x1a0d0d);
+  refreshList(); updateProps(); render();
+}
+
+document.getElementById('btn-new').addEventListener('click', () => {
+  const ids = Object.keys(encounters);
+  let n = ids.length + 1, newId = `encounter_${n}`;
+  while (encounters[newId]) newId = `encounter_${++n}`;
+  encounters[newId] = makeDefaultEncounter(newId);
+  saveAll(); switchTo(newId);
+});
+
+document.getElementById('btn-duplicate').addEventListener('click', () => {
+  if (!currentId) return;
+  let newId = currentId + '_copy', i = 2;
+  while (encounters[newId]) newId = currentId + '_copy' + i++;
+  encounters[newId] = JSON.parse(JSON.stringify(enc()));
+  encounters[newId].id = newId;
+  saveAll(); switchTo(newId);
+});
+
+document.getElementById('btn-rename').addEventListener('click', () => {
+  if (!currentId) return;
+  const newId = prompt('New encounter ID:', currentId);
+  if (!newId || newId === currentId || encounters[newId]) return;
+  encounters[newId] = encounters[currentId];
+  encounters[newId].id = newId;
+  delete encounters[currentId];
+  saveAll(); switchTo(newId);
+});
+
+document.getElementById('btn-delete-enc').addEventListener('click', () => {
+  if (!currentId) return;
+  if (Object.keys(encounters).length <= 1) { alert('Cannot delete the last encounter.'); return; }
+  if (!confirm(`Delete "${currentId}"?`)) return;
+  delete encounters[currentId];
+  saveAll(); switchTo(Object.keys(encounters)[0]);
+});
+
+// ============================================================
+// ROOM BG COLOR
+// ============================================================
+document.getElementById('bg-color').addEventListener('input', (e) => {
+  const data = enc(); if (!data) return;
+  data.bgColor = hexToNum(e.target.value);
+  saveAll(); render();
+});
+
+// ============================================================
+// PROPERTIES PANEL
+// ============================================================
+function updateProps() {
+  const panel = document.getElementById('props-panel');
+  if (!selected) {
+    panel.innerHTML = '<span style="color:#444">Nothing selected</span>';
+    return;
+  }
+  const data = enc();
+
+  if (selected.type === 'platform') {
+    const p = data.platforms[selected.index];
+    if (!p) { panel.innerHTML = ''; return; }
+    panel.innerHTML = `
+      <div class="field-row">
+        <div class="field"><label>Center X</label><input type="number" id="px" value="${p.x}" step="${GRID}"></div>
+        <div class="field"><label>Center Y</label><input type="number" id="py" value="${p.y}" step="${GRID}"></div>
+      </div>
+      <div class="field-row">
+        <div class="field"><label>Width</label><input type="number" id="pw" value="${p.w}" step="${GRID}" min="${GRID}"></div>
+        <div class="field"><label>Height</label><input type="number" id="ph" value="${p.h}" step="${GRID}" min="${GRID}"></div>
+      </div>
+      <div class="field"><label>Color</label><input type="color" id="pc" value="${numToHex(p.color ?? 0x554444)}"></div>
+      <button class="danger" id="p-del" style="width:100%;margin-top:6px">Delete Platform</button>
+    `;
+    const sync = () => {
+      p.x = parseInt(document.getElementById('px').value) || p.x;
+      p.y = parseInt(document.getElementById('py').value) || p.y;
+      p.w = Math.max(GRID, parseInt(document.getElementById('pw').value) || p.w);
+      p.h = Math.max(GRID, parseInt(document.getElementById('ph').value) || p.h);
+      p.color = hexToNum(document.getElementById('pc').value);
+      saveAll(); render();
+    };
+    ['px','py','pw','ph','pc'].forEach(id => document.getElementById(id).addEventListener('input', sync));
+    document.getElementById('p-del').addEventListener('click', deleteSelected);
+
+  } else if (selected.type === 'enemy') {
+    const en = data.enemies[selected.index];
+    if (!en) { panel.innerHTML = ''; return; }
+    panel.innerHTML = `
+      <div class="field-row">
+        <div class="field"><label>X</label><input type="number" id="ex" value="${en.x}" step="${GRID}"></div>
+        <div class="field"><label>Y</label><input type="number" id="ey" value="${en.y}" step="${GRID}"></div>
+      </div>
+      <div class="field-row">
+        <div class="field"><label>HP</label><input type="number" id="ehp" value="${en.hp ?? 3}" min="1" max="20"></div>
+        <div class="field"><label>Patrol Speed</label><input type="number" id="esp" value="${en.patrolSpeed ?? 50}" min="0" max="400"></div>
+      </div>
+      <button class="danger" id="e-del" style="width:100%;margin-top:6px">Delete Enemy</button>
+    `;
+    const sync = () => {
+      en.x = parseInt(document.getElementById('ex').value) || en.x;
+      en.y = parseInt(document.getElementById('ey').value) || en.y;
+      en.hp = Math.max(1, parseInt(document.getElementById('ehp').value) || 3);
+      en.patrolSpeed = Math.max(0, parseInt(document.getElementById('esp').value) || 50);
+      saveAll(); render();
+    };
+    ['ex','ey','ehp','esp'].forEach(id => document.getElementById(id).addEventListener('input', sync));
+    document.getElementById('e-del').addEventListener('click', deleteSelected);
+  }
+}
+
+// ============================================================
+// EXPORT
+// ============================================================
+function showStatus(msg, err = false) {
+  const el = document.getElementById('export-status');
+  el.style.color = err ? '#ee8888' : '#88ee88';
+  el.textContent = msg;
+  setTimeout(() => { el.textContent = ''; }, 3500);
+}
+
+document.getElementById('btn-copy-json').addEventListener('click', () => {
+  const e = enc(); if (!e) return;
+  navigator.clipboard.writeText(JSON.stringify(e, null, 2))
+    .then(() => showStatus('JSON copied to clipboard!'))
+    .catch(() => showStatus('Clipboard blocked — open dev tools console', true));
+});
+
+document.getElementById('btn-export-ts').addEventListener('click', () => {
+  const entries = Object.values(encounters).map(e => {
+    const pfmt = (e.platforms || []).map(p => {
+      const col = p.color !== undefined ? `, color: ${numToHexLit(p.color)}` : '';
+      return `      { x: ${p.x}, y: ${p.y}, w: ${p.w}, h: ${p.h}${col} }`;
+    }).join(',\n');
+    const efmt = (e.enemies || []).map(en =>
+      `      { x: ${en.x}, y: ${en.y}, hp: ${en.hp ?? 3}, patrolSpeed: ${en.patrolSpeed ?? 50} }`
+    ).join(',\n');
+    const sp = e.playerSpawn
+      ? `{ x: ${e.playerSpawn.x}, y: ${e.playerSpawn.y} }`
+      : `{ x: 60, y: 400 }`;
+    return `  '${e.id}': {
+    id: '${e.id}',
+    bgColor: ${numToHexLit(e.bgColor ?? 0x1a0d0d)},
+    platforms: [
+${pfmt ? pfmt + ',' : ''}
+    ],
+    enemies: [
+${efmt ? efmt + ',' : ''}
+    ],
+    playerSpawn: ${sp},
+  }`;
+  }).join(',\n');
+
+  const ts =
+`// AUTO-GENERATED by tools/encounter-editor.html
+// Paste this into src/action-plugin/encounters/encounterData.ts
+import type { EncounterDef } from '../types';
+
+export const ENCOUNTERS: Record<string, EncounterDef> = {
+${entries}
+};
+
+export function getEncounter(id: string): EncounterDef {
+  if (id === 'random' || !ENCOUNTERS[id]) {
+    const all = Object.values(ENCOUNTERS);
+    return all[Math.floor(Math.random() * all.length)];
+  }
+  return ENCOUNTERS[id];
+}
+`;
+
+  navigator.clipboard.writeText(ts)
+    .then(() => showStatus('TypeScript copied! Paste into encounterData.ts'))
+    .catch(() => {
+      const w = window.open('', '_blank');
+      if (w) { w.document.write('<pre style="background:#111;color:#ccc;padding:16px">' + ts.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;') + '</pre>'); }
+      showStatus('Clipboard blocked — opened in new tab');
+    });
+});
+
+// ============================================================
+// INIT
+// ============================================================
+loadAll();
+const firstId = Object.keys(encounters)[0] || 'default';
+switchTo(firstId);
+</script>
+</body>
+</html>
